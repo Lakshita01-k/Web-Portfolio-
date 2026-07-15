@@ -1,0 +1,157 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Base Reset & Theme ─────────────────────────────────────────────────── */
+@layer base {
+  /* Dark mode — deep navy + electric cyan (ML/Tech theme) */
+  :root,
+  .dark {
+    --bg:        #020b18;
+    --bg-2:      #041020;
+    --bg-3:      #071528;
+    --fg:        #e2f4ff;
+    --fg-muted:  #5a8fa8;
+    --border:    #0d2a3d;
+    --node:      #00d4ff;   /* electric cyan — primary accent */
+    --node-dim:  #009dbb;
+    --violet:    #8b5cf6;   /* purple — secondary accent */
+  }
+
+  /* Light mode — clean white with cyan accent */
+  .light {
+    --bg:        #f0f8ff;
+    --bg-2:      #e0f0fa;
+    --bg-3:      #d0e8f5;
+    --fg:        #0a1628;
+    --fg-muted:  #3a6080;
+    --border:    #b0cfe0;
+    --node:      #0077aa;
+    --node-dim:  #005580;
+    --violet:    #6d28d9;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply font-sans bg-[var(--bg)] text-[var(--fg)] transition-colors duration-300;
+    overflow-x: hidden;
+  }
+
+  /* Tech-style text selection */
+  ::selection {
+    background: rgba(0, 212, 255, 0.2);
+    color: #e2f4ff;
+  }
+
+  *:focus-visible {
+    @apply outline-none ring-2 ring-[var(--node)] ring-offset-2 ring-offset-[var(--bg)] rounded-sm;
+  }
+
+  /* Thin scrollbar */
+  ::-webkit-scrollbar       { width: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--fg-muted); }
+}
+
+/* ─── Tech Grid Overlay ──────────────────────────────────────────────────── */
+/* Applied to the body via App.tsx wrapper — subtle circuit-board grid */
+.grid-overlay {
+  background-image:
+    linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* ─── Component Utilities ────────────────────────────────────────────────── */
+@layer components {
+  .section-container {
+    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-12;
+  }
+
+  .section-padding {
+    @apply py-20 md:py-28 lg:py-36;
+  }
+
+  /* Glassmorphism card with neon border */
+  .glass {
+    @apply backdrop-blur-md bg-[var(--bg-3)]/80 border border-[var(--border)];
+  }
+
+  /* Hover: cyan neon glow */
+  .glass-hover {
+    @apply glass transition-all duration-300
+           hover:border-[var(--node)]/50
+           hover:shadow-[0_0_20px_rgba(0,212,255,0.12),0_0_40px_rgba(0,212,255,0.06)]
+           hover:-translate-y-0.5;
+  }
+
+  /* Cyan-to-violet gradient text */
+  .gradient-text {
+    @apply bg-gradient-to-r from-[var(--node)] to-[var(--violet)] bg-clip-text text-transparent;
+  }
+
+  .tag-pill {
+    @apply font-mono text-xs px-2.5 py-1 rounded-full border border-[var(--border)]
+           text-[var(--fg-muted)] bg-[var(--bg-2)]
+           hover:border-[var(--node)]/60 hover:text-[var(--node)]
+           transition-colors duration-200;
+  }
+
+  /* Primary CTA — filled cyan */
+  .btn-primary {
+    @apply inline-flex items-center gap-2 px-6 py-3 rounded-lg font-semibold font-mono
+           bg-[var(--node)] text-[#020b18]
+           hover:bg-[var(--node-dim)]
+           shadow-[0_0_16px_rgba(0,212,255,0.4)]
+           hover:shadow-[0_0_24px_rgba(0,212,255,0.6)]
+           transition-all duration-200 hover:scale-105 active:scale-95;
+  }
+
+  /* Ghost CTA — bordered */
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 px-6 py-3 rounded-lg font-semibold font-mono
+           border border-[var(--border)] text-[var(--fg-muted)]
+           hover:border-[var(--node)]/70 hover:text-[var(--node)]
+           hover:shadow-[0_0_12px_rgba(0,212,255,0.15)]
+           transition-all duration-200;
+  }
+
+  /* Section label — monospace tag above headings */
+  .section-label {
+    @apply font-mono text-xs tracking-[0.25em] uppercase text-[var(--node)] mb-3;
+  }
+
+  .section-heading {
+    @apply font-serif text-4xl md:text-5xl lg:text-6xl font-bold leading-tight text-[var(--fg)];
+  }
+
+  /* Terminal-style bracket wrapper used in hero */
+  .terminal-bracket::before { content: '[ '; }
+  .terminal-bracket::after  { content: ' ]'; }
+}
+
+/* ─── Animations ─────────────────────────────────────────────────────────── */
+@layer utilities {
+  .animation-delay-200  { animation-delay: 200ms; }
+  .animation-delay-400  { animation-delay: 400ms; }
+  .animation-delay-600  { animation-delay: 600ms; }
+
+  /* Scanline sweep — decorative top-to-bottom scan */
+  .scanline {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(0,212,255,0.3), transparent);
+    animation: scan 10s linear infinite;
+    pointer-events: none;
+    z-index: 1;
+  }
+}

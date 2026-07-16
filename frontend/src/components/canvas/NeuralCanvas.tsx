@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react'
+﻿import { useEffect, useRef, useCallback } from 'react'
 
 interface Node {
   x: number
@@ -7,23 +7,23 @@ interface Node {
   vy: number
   radius: number
   pulsePhase: number
-  layer: number         // 0=input 1=hidden 2=output
+  layer: number  // 0=input 1=hidden 2=output
 }
 
 interface DataPulse {
   fromIdx: number
   toIdx: number
-  progress: number      // 0 → 1
+  progress: number
   speed: number
   alpha: number
 }
 
-const NODE_COUNT       = 80
-const MAX_DIST         = 155
-const MOUSE_REPEL_DIST = 130
-const MOUSE_REPEL_STR  = 0.4
-const DRIFT_SPEED      = 0.25
-const MAX_PULSES       = 28
+const NODE_COUNT        = 90
+const MAX_DIST          = 160
+const MOUSE_ATTRACT_DIST = 180
+const MOUSE_ATTRACT_STR  = 0.28
+const DRIFT_SPEED       = 0.22
+const MAX_PULSES        = 32
 
 function makeNodes(w: number, h: number): Node[] {
   return Array.from({ length: NODE_COUNT }, (_, i) => ({
@@ -31,7 +31,7 @@ function makeNodes(w: number, h: number): Node[] {
     y: Math.random() * h,
     vx: (Math.random() - 0.5) * DRIFT_SPEED,
     vy: (Math.random() - 0.5) * DRIFT_SPEED,
-    radius: Math.random() * 2.2 + 1.2,
+    radius: Math.random() * 2.4 + 1.2,
     pulsePhase: Math.random() * Math.PI * 2,
     layer: i % 3,
   }))
@@ -48,8 +48,12 @@ export default function NeuralCanvas({ isDark }: Props) {
   const timeRef      = useRef<number>(0)
   const lastPulseRef = useRef<number>(0)
 
-  const onMouseMove  = useCallback((e: MouseEvent) => { mouseRef.current = { x: e.clientX, y: e.clientY } }, [])
-  const onMouseLeave = useCallback(() => { mouseRef.current = { x: -9999, y: -9999 } }, [])
+  const onMouseMove  = useCallback((e: MouseEvent) => {
+    mouseRef.current = { x: e.clientX, y: e.clientY }
+  }, [])
+  const onMouseLeave = useCallback(() => {
+    mouseRef.current = { x: -9999, y: -9999 }
+  }, [])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -68,11 +72,12 @@ export default function NeuralCanvas({ isDark }: Props) {
     window.addEventListener('mousemove', onMouseMove)
     window.addEventListener('mouseleave', onMouseLeave)
 
-    // Colors
-    const CYAN   = isDark ? '0,212,255'   : '0,120,180'
-    const PURPLE = isDark ? '139,92,246'  : '109,40,217'
-    const edgeMaxAlpha  = isDark ? 0.20 : 0.13
-    const nodeBaseAlpha = isDark ? 0.88 : 0.70
+    // ── Color palette ─────────────────────────────────────────
+    const CYAN   = isDark ? '0,212,255'   : '0,100,180'
+    const PURPLE = isDark ? '139,92,246'  : '100,40,200'
+    const AMBER  = isDark ? '251,191,36'  : '220,120,20'
+    const edgeMaxAlpha  = isDark ? 0.22 : 0.14
+    const nodeBaseAlpha = isDark ? 0.90 : 0.65
 
     function spawnPulse(nodes: Node[]) {
       if (pulsesRef.current.length >= MAX_PULSES) return
@@ -85,8 +90,12 @@ export default function NeuralCanvas({ isDark }: Props) {
         if (d < MAX_DIST && d < bestD) { bestD = d; bestJ = j }
       }
       if (bestJ === -1) return
-      pulsesRef.current.push({ fromIdx: i, toIdx: bestJ, progress: 0,
-        speed: Math.random() * 0.009 + 0.005, alpha: Math.random() * 0.55 + 0.45 })
+      pulsesRef.current.push({
+        fromIdx: i, toIdx: bestJ,
+        progress: 0,
+        speed: Math.random() * 0.009 + 0.005,
+        alpha: Math.random() * 0.6 + 0.4,
+      })
     }
 
     function draw(ts: number) {
@@ -101,79 +110,138 @@ export default function NeuralCanvas({ isDark }: Props) {
       const w = canvas.width, h = canvas.height
       const t = ts * 0.001
 
-      // Spawn data pulses
-      if (ts - lastPulseRef.current > 300) {
+      // Spawn pulses
+      if (ts - lastPulseRef.current > 280) {
         spawnPulse(nodes); lastPulseRef.current = ts
       }
 
-      // Update nodes
-      for (const n of nodes) {
-        const dx = n.x - mouse.x, dy = n.y - mouse.y
-        const dist = Math.hypot(dx, dy)
-        if (dist < MOUSE_REPEL_DIST && dist > 0) {
-          const f = ((MOUSE_REPEL_DIST - dist) / MOUSE_REPEL_DIST) * MOUSE_REPEL_STR
-          n.vx += (dx / dist) * f; n.vy += (dy / dist) * f
-        }
-        n.vx *= 0.98; n.vy *= 0.98
-        const spd = Math.hypot(n.vx, n.vy)
-        if (spd > DRIFT_SPEED * 4) { n.vx = (n.vx/spd)*DRIFT_SPEED*4; n.vy = (n.vy/spd)*DRIFT_SPEED*4 }
-        n.x += n.vx * (dt * 0.06); n.y += n.vy * (dt * 0.06)
-        if (n.x < -60) n.x = w+60; if (n.x > w+60) n.x = -60
-        if (n.y < -60) n.y = h+60; if (n.y > h+60) n.y = -60
+      // ── Mouse proximity zone glow ───────────────────────────
+      if (mouse.x > 0 && mouse.x < w) {
+        const zoneGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, MOUSE_ATTRACT_DIST)
+        zoneGrad.addColorStop(0,   isDark ? 'rgba(0,212,255,0.045)' : 'rgba(0,100,180,0.04)')
+        zoneGrad.addColorStop(0.5, isDark ? 'rgba(139,92,246,0.02)' : 'rgba(100,40,200,0.015)')
+        zoneGrad.addColorStop(1,   'rgba(0,0,0,0)')
+        ctx.beginPath()
+        ctx.arc(mouse.x, mouse.y, MOUSE_ATTRACT_DIST, 0, Math.PI * 2)
+        ctx.fillStyle = zoneGrad
+        ctx.fill()
       }
 
-      // Draw edges
+      // ── Update nodes — attracted toward cursor ──────────────
+      for (const n of nodes) {
+        const dx = mouse.x - n.x
+        const dy = mouse.y - n.y
+        const dist = Math.hypot(dx, dy)
+
+        if (dist < MOUSE_ATTRACT_DIST && dist > 0) {
+          // Attract gently
+          const f = ((MOUSE_ATTRACT_DIST - dist) / MOUSE_ATTRACT_DIST) * MOUSE_ATTRACT_STR
+          n.vx += (dx / dist) * f
+          n.vy += (dy / dist) * f
+        }
+
+        // Dampen
+        n.vx *= 0.975; n.vy *= 0.975
+        const spd = Math.hypot(n.vx, n.vy)
+        if (spd > DRIFT_SPEED * 5) {
+          n.vx = (n.vx / spd) * DRIFT_SPEED * 5
+          n.vy = (n.vy / spd) * DRIFT_SPEED * 5
+        }
+        n.x += n.vx * (dt * 0.06)
+        n.y += n.vy * (dt * 0.06)
+
+        // Wrap around edges
+        if (n.x < -60) n.x = w + 60; if (n.x > w + 60) n.x = -60
+        if (n.y < -60) n.y = h + 60; if (n.y > h + 60) n.y = -60
+      }
+
+      // ── Draw edges ──────────────────────────────────────────
       for (let i = 0; i < nodes.length; i++) {
-        for (let j = i+1; j < nodes.length; j++) {
+        for (let j = i + 1; j < nodes.length; j++) {
           const a = nodes[i], b = nodes[j]
-          const dist = Math.hypot(a.x-b.x, a.y-b.y)
+          const dist = Math.hypot(a.x - b.x, a.y - b.y)
           if (dist >= MAX_DIST) continue
+
           const alpha = edgeMaxAlpha * (1 - dist / MAX_DIST)
-          const midX = (a.x+b.x)/2, midY = (a.y+b.y)/2
-          const mDist = Math.hypot(midX-mouse.x, midY-mouse.y)
-          const boost = mDist < 190 ? (1 - mDist/190) * 0.5 : 0
-          const col = boost > 0.06 ? PURPLE : CYAN
-          ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y)
-          ctx.strokeStyle = `rgba(${col},${Math.min(alpha+boost,0.65)})`
-          ctx.lineWidth = boost > 0.1 ? 1.3 : 0.65
+          const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2
+          const mDist = Math.hypot(midX - mouse.x, midY - mouse.y)
+          const boost = mDist < 210 ? (1 - mDist / 210) * 0.6 : 0
+
+          let col = CYAN
+          if (boost > 0.25) col = AMBER
+          else if (boost > 0.08) col = PURPLE
+
+          ctx.beginPath()
+          ctx.moveTo(a.x, a.y)
+          ctx.lineTo(b.x, b.y)
+          ctx.strokeStyle = `rgba(${col},${Math.min(alpha + boost * 0.4, 0.7)})`
+          ctx.lineWidth = boost > 0.2 ? 1.6 : boost > 0.08 ? 1.1 : 0.6
           ctx.stroke()
         }
       }
 
-      // Draw data pulses (glowing dots traveling along edges)
+      // ── Draw data pulses (glowing dots on edges) ────────────
       const live: DataPulse[] = []
       for (const p of pulsesRef.current) {
         p.progress += p.speed * (dt * 0.06)
         if (p.progress >= 1) continue
         const a = nodes[p.fromIdx], b = nodes[p.toIdx]
-        const px = a.x + (b.x-a.x)*p.progress
-        const py = a.y + (b.y-a.y)*p.progress
-        const g = ctx.createRadialGradient(px,py,0,px,py,9)
-        g.addColorStop(0,   `rgba(${CYAN},${p.alpha})`)
-        g.addColorStop(0.4, `rgba(${CYAN},${p.alpha*0.35})`)
+        const px = a.x + (b.x - a.x) * p.progress
+        const py = a.y + (b.y - a.y) * p.progress
+
+        // Close to mouse = glow brighter
+        const mDist = Math.hypot(px - mouse.x, py - mouse.y)
+        const brightBoost = mDist < 120 ? (1 - mDist / 120) * 0.5 : 0
+        const effectiveAlpha = Math.min(p.alpha + brightBoost, 1)
+
+        const g = ctx.createRadialGradient(px, py, 0, px, py, 10)
+        g.addColorStop(0,   `rgba(${CYAN},${effectiveAlpha})`)
+        g.addColorStop(0.4, `rgba(${CYAN},${effectiveAlpha * 0.35})`)
         g.addColorStop(1,   `rgba(${CYAN},0)`)
-        ctx.beginPath(); ctx.arc(px,py,9,0,Math.PI*2)
+        ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2)
         ctx.fillStyle = g; ctx.fill()
-        ctx.beginPath(); ctx.arc(px,py,2.5,0,Math.PI*2)
-        ctx.fillStyle = `rgba(255,255,255,${p.alpha*0.9})`; ctx.fill()
+        ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2)
+        ctx.fillStyle = `rgba(255,255,255,${effectiveAlpha * 0.9})`; ctx.fill()
         live.push(p)
       }
       pulsesRef.current = live
 
-      // Draw nodes
+      // ── Draw nodes ──────────────────────────────────────────
       for (const n of nodes) {
-        const pulse = Math.sin(t*1.4 + n.pulsePhase) * 0.25 + 0.75
+        const pulse = Math.sin(t * 1.4 + n.pulsePhase) * 0.25 + 0.75
         const r     = n.radius * pulse
-        const col   = n.layer === 2 ? PURPLE : CYAN
-        const glowR = r * 6
-        const g = ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,glowR)
-        g.addColorStop(0,   `rgba(${col},${nodeBaseAlpha*pulse*0.55})`)
-        g.addColorStop(0.5, `rgba(${col},${nodeBaseAlpha*pulse*0.12})`)
+        const mDist = Math.hypot(n.x - mouse.x, n.y - mouse.y)
+        const nearby = mDist < MOUSE_ATTRACT_DIST
+
+        let col: string
+        if (nearby && mDist < 60) col = AMBER
+        else if (n.layer === 2) col = PURPLE
+        else col = CYAN
+
+        const glowR = nearby ? r * 9 : r * 6
+        const glowAlpha = nearby
+          ? nodeBaseAlpha * pulse * (0.7 + (1 - mDist / MOUSE_ATTRACT_DIST) * 0.3)
+          : nodeBaseAlpha * pulse * 0.55
+
+        const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, glowR)
+        g.addColorStop(0,   `rgba(${col},${glowAlpha})`)
+        g.addColorStop(0.5, `rgba(${col},${glowAlpha * 0.2})`)
         g.addColorStop(1,   `rgba(${col},0)`)
-        ctx.beginPath(); ctx.arc(n.x,n.y,glowR,0,Math.PI*2)
+        ctx.beginPath(); ctx.arc(n.x, n.y, glowR, 0, Math.PI * 2)
         ctx.fillStyle = g; ctx.fill()
-        ctx.beginPath(); ctx.arc(n.x,n.y,r,0,Math.PI*2)
+
+        // Core dot
+        ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2)
         ctx.fillStyle = `rgba(${col},${nodeBaseAlpha})`; ctx.fill()
+
+        // Extra ring for nearby nodes
+        if (nearby && mDist < 100) {
+          const ringAlpha = (1 - mDist / 100) * 0.45
+          ctx.beginPath(); ctx.arc(n.x, n.y, r * 3.5, 0, Math.PI * 2)
+          ctx.strokeStyle = `rgba(${col},${ringAlpha})`
+          ctx.lineWidth = 0.8
+          ctx.stroke()
+        }
       }
 
       rafRef.current = requestAnimationFrame(draw)
@@ -192,7 +260,7 @@ export default function NeuralCanvas({ isDark }: Props) {
     <canvas
       ref={canvasRef}
       className="fixed inset-0 pointer-events-none z-0"
-      style={{ opacity: isDark ? 0.65 : 0.4 }}
+      style={{ opacity: isDark ? 0.70 : 0.45 }}
       aria-hidden="true"
     />
   )

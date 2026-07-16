@@ -33,21 +33,21 @@ export default function Hero() {
           <span className="opacity-60">&gt; </span>portfolio.init()
         </motion.p>
 
-        {/* Name — letter by letter */}
+        {/* Name — letter by letter, single line */}
         <motion.h1
           variants={staggerFast}
           initial="hidden"
           animate="visible"
           transition={{ delayChildren: 0.4 }}
-          className="font-serif text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-black leading-none
-                     text-[var(--fg)] mb-6 flex flex-wrap justify-center gap-x-[0.06em]"
+          className="font-serif text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black leading-none
+                     text-[var(--fg)] mb-6 flex flex-nowrap justify-center whitespace-nowrap"
           aria-label={NAME}
         >
           {NAME.split('').map((char, i) => (
             <motion.span
               key={i}
               variants={letterVariant}
-              className={`inline-block ${char === ' ' ? 'w-[0.3em]' : ''}`}
+              className={`inline-block ${char === ' ' ? 'w-[0.25em]' : ''}`}
               aria-hidden="true"
             >
               {char !== ' ' ? char : '\u00A0'}

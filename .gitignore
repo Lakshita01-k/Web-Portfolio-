@@ -1,0 +1,7 @@
+
+frontend/node_modules/
+*.tsbuildinfo
+portfolio.db
+__pycache__/
+*.pyc
+.env
